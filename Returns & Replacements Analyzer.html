@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Returns &amp; Replacements Report — Acadia Operations</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root {
+    --bg: #F4F7FA;
+    --surface: #FFFFFF;
+    --surface-2: #F0F4F8;
+    --surface-3: #E8EFF6;
+    --border: #D8E3EE;
+    --border-hi: #B8CEDE;
+    --navy: #0D1F38;
+    --navy-2: #1A3355;
+    --text: #0D1F38;
+    --text-muted: #4A6480;
+    --text-dim: #8BA3BA;
+    --blue: #1B5FEF;
+    --blue-hi: #2C72FF;
+    --blue-light: #EBF1FD;
+    --teal: #00A88E;
+    --teal-light: #E6F7F5;
+    --amber: #D97706;
+    --red: #DC2626;
+    --green: #059669;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'IBM Plex Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+  }
+  code, .mono { font-family: 'IBM Plex Mono', monospace; }
+
+  /* Accent stripe */
+  .accent-stripe {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 1000;
+    background: linear-gradient(90deg, #1B5FEF 0%, #2C72FF 40%, #00A88E 100%);
+  }
+
+  /* Topbar */
+  .topbar {
+    position: sticky; top: 3px; z-index: 999;
+    background: var(--navy);
+    height: 52px;
+    display: flex; align-items: center; padding: 0 24px;
+    box-shadow: 0 2px 12px rgba(13,31,56,0.18);
+  }
+  .topbar-wordmark { font-size: 17px; font-weight: 700; color: #fff; letter-spacing: -0.3px; }
+  .topbar-divider { width: 1px; height: 18px; background: rgba(255,255,255,0.18); margin: 0 14px; }
+  .topbar-section { font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.55); letter-spacing: 0.2px; }
+
+  /* Page header */
+  .page-header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 24px 28px 20px;
+  }
+  .page-title { font-size: 22px; font-weight: 700; color: var(--navy); letter-spacing: -0.4px; }
+  .page-subtitle { font-size: 13.5px; color: var(--text-muted); line-height: 1.6; margin-top: 5px; max-width: 800px; }
+
+  /* Main content */
+  .main-content { padding: 24px 28px 48px; max-width: 1280px; margin: 0 auto; }
+
+  /* Upload cards */
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 640px) { .upload-grid { grid-template-columns: 1fr; } }
+
+  .upload-card {
+    background: var(--surface);
+    border: 1.5px dashed var(--border-hi);
+    border-radius: 12px;
+    padding: 28px 24px;
+    cursor: pointer;
+    transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+    text-align: center;
+  }
+  .upload-card:hover, .upload-card.drag-over {
+    border-color: var(--blue);
+    background: var(--blue-light);
+    box-shadow: 0 0 0 3px rgba(27,95,239,0.10);
+  }
+  .upload-card.has-file {
+    border-style: solid;
+    border-color: var(--teal);
+    background: var(--teal-light);
+    cursor: default;
+  }
+  .upload-card-icon { font-size: 28px; margin-bottom: 10px; }
+  .upload-card-label { font-size: 14px; font-weight: 600; color: var(--navy); margin-bottom: 4px; }
+  .upload-card-hint { font-size: 12px; color: var(--text-dim); }
+  .file-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--teal-light); border: 1px solid var(--teal);
+    border-radius: 20px; padding: 5px 10px 5px 12px;
+    font-family: 'IBM Plex Mono', monospace; font-size: 11.5px;
+    color: var(--teal); margin-top: 10px; max-width: 100%;
+    word-break: break-all;
+  }
+  .file-pill-remove {
+    background: none; border: none; cursor: pointer; color: var(--teal);
+    font-size: 15px; line-height: 1; padding: 0 2px; border-radius: 50%;
+    transition: background 0.15s;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .file-pill-remove:hover { background: rgba(0,168,142,0.18); }
+
+  /* Run button */
+  .run-btn {
+    width: 100%; padding: 13px 0;
+    background: var(--navy); color: #fff;
+    border: none; border-radius: 10px;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 15px; font-weight: 600;
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px;
+    transition: background 0.18s, transform 0.15s, box-shadow 0.18s;
+    box-shadow: 0 2px 8px rgba(13,31,56,0.18);
+    margin-top: 4px;
+  }
+  .run-btn:hover:not(:disabled) {
+    background: var(--navy-2);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(13,31,56,0.22);
+  }
+  .run-btn:disabled { opacity: 0.65; cursor: not-allowed; transform: none; }
+
+  /* Loading */
+  .loading-bar {
+    display: flex; align-items: center; gap: 12px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 13.5px; color: var(--text-muted);
+    margin-top: 14px;
+  }
+  .spinner {
+    width: 18px; height: 18px;
+    border: 2.5px solid var(--border);
+    border-top-color: var(--blue);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    flex-shrink: 0;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Search bar */
+  .search-wrap {
+    position: relative; margin-bottom: 20px;
+  }
+  .search-input {
+    width: 100%; height: 42px;
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 9px; padding: 0 38px 0 38px;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; color: var(--text);
+    outline: none; transition: border-color 0.18s, box-shadow 0.18s;
+  }
+  .search-input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(27,95,239,0.10); }
+  .search-icon, .search-clear {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .search-icon { left: 12px; color: var(--text-dim); pointer-events: none; }
+  .search-clear {
+    right: 10px; background: none; border: none; cursor: pointer;
+    color: var(--text-dim); font-size: 18px; padding: 2px 4px;
+    border-radius: 4px; transition: color 0.15s;
+  }
+  .search-clear:hover { color: var(--text-muted); }
+
+  /* Tabs */
+  .tab-bar {
+    display: flex; gap: 0; border-bottom: 2px solid var(--border);
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 18px 11px;
+    background: none; border: none; cursor: pointer;
+    font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 14px; font-weight: 500; color: var(--text-muted);
+    border-bottom: 2.5px solid transparent; margin-bottom: -2px;
+    transition: color 0.18s, border-color 0.18s;
+  }
+  .tab-btn:hover { color: var(--navy); }
+  .tab-btn.active { color: var(--blue); border-bottom-color: var(--blue); font-weight: 600; }
+  .tab-badge {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 600;
+    background: var(--surface-3); color: var(--text-muted);
+    border-radius: 10px; padding: 2px 7px;
+  }
+  .tab-btn.active .tab-badge { background: var(--blue-light); color: var(--blue); }
+
+  /* Tab content fade */
+  .tab-content {
+    animation: fadeIn 0.2s ease;
+  }
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Stat cards */
+  .stat-cards {
+    display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;
+  }
+  .stat-card {
+    background: var(--surface); border: 1.5px solid var(--border);
+    border-radius: 10px; padding: 13px 16px;
+    min-width: 130px; flex: 0 0 auto;
+    box-shadow: 0 1px 4px rgba(13,31,56,0.06);
+    transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+  }
+  .stat-card.clickable { cursor: pointer; }
+  .stat-card.clickable:hover { border-color: var(--blue-hi); box-shadow: 0 2px 10px rgba(27,95,239,0.10); }
+  .stat-card.active {
+    border-color: var(--blue); background: var(--blue-light);
+    box-shadow: 0 2px 10px rgba(27,95,239,0.14);
+  }
+  .stat-card-label { font-size: 11.5px; color: var(--text-dim); font-weight: 500; margin-bottom: 4px; }
+  .stat-card-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 20px; font-weight: 600; color: var(--navy);
+  }
+  .stat-card.active .stat-card-value { color: var(--blue); }
+
+  /* Filter bar */
+  .filter-bar {
+    display: flex; align-items: center; gap: 10px;
+    background: var(--blue-light); border: 1.5px solid #c5d8fb;
+    border-radius: 8px; padding: 9px 14px; margin-bottom: 18px;
+    font-size: 13.5px; color: var(--text-muted);
+  }
+  .filter-bar-value { font-weight: 600; color: var(--blue); flex: 1; }
+  .filter-clear-btn {
+    background: none; border: 1.5px solid var(--blue); border-radius: 6px;
+    color: var(--blue); font-family: 'IBM Plex Sans', sans-serif;
+    font-size: 12px; font-weight: 600; padding: 3px 10px;
+    cursor: pointer; transition: background 0.15s;
+  }
+  .filter-clear-btn:hover { background: rgba(27,95,239,0.1); }
+
+  /* Table card */
+  .table-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+    box-shadow: 0 1px 6px rgba(13,31,56,0.06);
+    margin-bottom: 20px;
+  }
+  .table-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 13px 18px; border-bottom: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .table-card-title { font-size: 13.5px; font-weight: 700; color: var(--navy); }
+  .export-btn {
+    background: none; border: 1.5px solid var(--border-hi);
+    border-radius: 7px; padding: 5px 12px;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 500;
+    color: var(--text-muted); cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+    white-space: nowrap;
+  }
+  .export-btn:hover { border-color: var(--navy); color: var(--navy); background: var(--surface-3); }
+
+  /* Table */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .data-table thead tr { background: var(--surface-2); }
+  .data-table thead th {
+    padding: 9px 14px; text-align: left; font-weight: 600;
+    color: var(--text-muted); font-size: 11.5px; letter-spacing: 0.3px;
+    text-transform: uppercase; white-space: nowrap;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 1;
+    background: var(--surface-2);
+  }
+  .data-table tbody tr { border-bottom: 1px solid #f0f4f8; transition: background 0.12s; }
+  .data-table tbody tr:nth-child(even) { background: #FAFCFE; }
+  .data-table tbody tr:hover { background: var(--blue-light); }
+  .data-table tbody td {
+    padding: 9px 14px; color: var(--text); vertical-align: top;
+    word-break: break-word; line-height: 1.4;
+  }
+  .data-table tbody td.mono { font-family: 'IBM Plex Mono', monospace; font-size: 12px; }
+
+  /* Rank badge */
+  .rank-badge {
+    display: inline-block; font-family: 'IBM Plex Mono', monospace;
+    font-size: 11px; font-weight: 600; border-radius: 5px;
+    padding: 2px 6px; white-space: nowrap;
+  }
+  .rank-1 { background: #FEF3C7; color: #92400E; }
+  .rank-2 { background: #F1F5F9; color: #475569; }
+  .rank-3 { background: #FEF2E7; color: #9A3412; }
+  .rank-n { background: var(--surface-3); color: var(--text-dim); }
+
+  /* Percent bar */
+  .pct-cell { white-space: nowrap; }
+  .pct-value { font-family: 'IBM Plex Mono', monospace; font-size: 12px; font-weight: 500; }
+  .pct-bar-wrap { width: 80px; height: 5px; background: var(--surface-3); border-radius: 3px; margin-top: 4px; }
+  .pct-bar-fill { height: 100%; border-radius: 3px; background: var(--blue); }
+
+  /* Load more */
+  .load-more-wrap { padding: 14px 18px; text-align: center; border-top: 1px solid var(--border); }
+  .load-more-btn {
+    width: 100%; padding: 9px 0; background: none;
+    border: 1.5px solid var(--navy); border-radius: 8px;
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 600;
+    color: var(--navy); cursor: pointer; transition: background 0.15s;
+  }
+  .load-more-btn:hover { background: var(--surface-3); }
+
+  /* Empty state */
+  .empty-state {
+    text-align: center; padding: 48px 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 12px; margin-bottom: 20px;
+  }
+  .empty-icon {
+    width: 52px; height: 52px; border-radius: 14px;
+    background: var(--surface-2); display: inline-flex;
+    align-items: center; justify-content: center;
+    font-size: 24px; margin-bottom: 14px;
+  }
+  .empty-title { font-size: 16px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+  .empty-desc { font-size: 13.5px; color: var(--text-muted); max-width: 360px; margin: 0 auto; line-height: 1.6; }
+
+  /* Text dim */
+  .text-dim { color: var(--text-dim); font-style: italic; }
+  .text-muted { color: var(--text-muted); }
+
+  /* Overflow table wrapper */
+  .table-scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+
+<div class="accent-stripe"></div>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useMemo, useCallback, useRef, useEffect } = React;
+
+// ── Reason code map (Replacements) ──────────────────────────────────────────
+const REASON_CODE_MAP = {
+  '0': 'Other',
+  '1': 'Was lost',
+  '2': 'Defective',
+  '3': 'Damaged in shipping',
+  '4': 'Shipped wrong item',
+  '5': 'Item missing from shipment',
+  '6': 'Lost by shipper',
+  '7': 'Catalog error / wrong item ordered',
+  '8': 'Shipped to wrong address',
+  '9': 'Delivery problem (correct address)',
+  '10': 'Damaged due to DC/FC handling',
+  '11': 'Shipment in cleanup: item not received',
+  '12': 'Policy exception / customer error',
+};
+
+// ── Column normalization ─────────────────────────────────────────────────────
+function normalizeKey(s) {
+  if (s == null) return '';
+  return String(s)
+    .replace(/[\u2013\u2014]/g, ' ')
+    .replace(/-/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+}
+
+const RETURNS_ALIASES = {
+  asin: ['asin', 'product id', 'asin/product id'],
+  itemName: ['title', 'item name', 'product name'],
+  quantity: ['quantity', 'qty', 'return quantity'],
+  reason: ['return reason', 'reason'],
+  fc: ['fulfillment center id', 'fc id', 'fc'],
+};
+
+const REPLACEMENTS_ALIASES = {
+  asin: ['asin', 'product id', 'asin/product id'],
+  itemName: ['title', 'item name', 'product name'],
+  quantity: ['quantity', 'qty', 'replacement quantity'],
+  reasonCode: ['reason code', 'replacement reason code', 'code'],
+  fc: ['original fulfillment center id', 'fulfillment center id', 'fc id', 'fc', 'original-fulfillment-center-id'],
+};
+
+function buildColMap(headers, aliases) {
+  const normHeaders = headers.map(normalizeKey);
+  const map = {};
+  for (const [field, aliasList] of Object.entries(aliases)) {
+    // For FC in replacements, try primary alias first
+    let found = -1;
+    if (field === 'fc') {
+      // Highest priority: original-fulfillment-center-id / original fulfillment center id
+      const primary = ['original fulfillment center id'];
+      for (const a of primary) {
+        found = normHeaders.findIndex(h => h === a);
+        if (found !== -1) break;
+      }
+    }
+    if (found === -1) {
+      for (const alias of aliasList) {
+        found = normHeaders.findIndex(h => h === normalizeKey(alias));
+        if (found !== -1) break;
+      }
+    }
+    map[field] = found !== -1 ? headers[found] : null;
+  }
+  return map;
+}
+
+// ── SheetJS parse ────────────────────────────────────────────────────────────
+function parseFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = new Uint8Array(e.target.result);
+        const wb = window.XLSX.read(data, { type: 'array' });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const rows = window.XLSX.utils.sheet_to_json(ws, { defval: '' });
+        resolve(rows);
+      } catch (err) { reject(err); }
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+// ── CSV export ───────────────────────────────────────────────────────────────
+function exportCSV(rows, filename) {
+  if (!rows || rows.length === 0) return;
+  const headers = Object.keys(rows[0]);
+  const csv = [
+    headers.join(','),
+    ...rows.map(row =>
+      headers.map(h => {
+        const v = String(row[h] ?? '');
+        return v.includes(',') || v.includes('"') || v.includes('\n')
+          ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }).join(',')
+    )
+  ].join('\n');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = filename; a.click(); URL.revokeObjectURL(a.href);
+}
+
+// ── Aggregation helpers ──────────────────────────────────────────────────────
+function aggregateByAsin(rows, colMap, reasonFilter, filterKey) {
+  const map = new Map();
+  for (const row of rows) {
+    if (reasonFilter !== null && filterKey) {
+      if (String(row[colMap[filterKey]] ?? '').trim() !== reasonFilter) continue;
+    }
+    const asin = String(row[colMap.asin] ?? '').trim() || '—';
+    const name = String(row[colMap.itemName] ?? '').trim() || null;
+    const qty = parseFloat(row[colMap.quantity]) || 0;
+    const fc = colMap.fc ? String(row[colMap.fc] ?? '').trim() : '';
+    const reasonRaw = filterKey ? String(row[colMap[filterKey]] ?? '').trim() : '';
+
+    if (!map.has(asin)) {
+      map.set(asin, { asin, itemName: name || '—', totalQty: 0, reasons: {} });
+    }
+    const entry = map.get(asin);
+    if (name && (!entry.itemName || entry.itemName === '—')) entry.itemName = name;
+    entry.totalQty += qty;
+    if (reasonRaw) {
+      entry.reasons[reasonRaw] = (entry.reasons[reasonRaw] || 0) + qty;
+    }
+  }
+  return Array.from(map.values())
+    .sort((a, b) => b.totalQty - a.totalQty);
+}
+
+function aggregateByFc(rows, colMap, reasonFilter, filterKey) {
+  const map = new Map();
+  let total = 0;
+  for (const row of rows) {
+    if (reasonFilter !== null && filterKey) {
+      if (String(row[colMap[filterKey]] ?? '').trim() !== reasonFilter) continue;
+    }
+    const fc = colMap.fc ? String(row[colMap.fc] ?? '').trim() : '';
+    if (!fc) continue;
+    const qty = parseFloat(row[colMap.quantity]) || 0;
+    map.set(fc, (map.get(fc) || 0) + qty);
+    total += qty;
+  }
+  return Array.from(map.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 10)
+    .map(([fc, cnt]) => ({ fc, total: cnt, pct: total > 0 ? (cnt / total * 100).toFixed(1) : '0.0' }));
+}
+
+function getTopReason(reasons, translate) {
+  if (!reasons || Object.keys(reasons).length === 0) return '—';
+  const top = Object.entries(reasons).sort((a, b) => b[1] - a[1])[0][0];
+  return translate ? (translate(top) || top) : top;
+}
+
+// ── Sub-components ───────────────────────────────────────────────────────────
+
+function RankBadge({ rank }) {
+  const cls = rank === 1 ? 'rank-1' : rank === 2 ? 'rank-2' : rank === 3 ? 'rank-3' : 'rank-n';
+  return <span className={`rank-badge ${cls}`}>#{rank}</span>;
+}
+
+function PctCell({ pct }) {
+  const val = parseFloat(pct) || 0;
+  return (
+    <div className="pct-cell">
+      <div className="pct-value">{pct}%</div>
+      <div className="pct-bar-wrap"><div className="pct-bar-fill" style={{ width: `${Math.min(val, 100)}%` }} /></div>
+    </div>
+  );
+}
+
+function UploadCard({ label, file, onFile, onClear }) {
+  const [dragOver, setDragOver] = useState(false);
+  const inputRef = useRef();
+
+  const handleDrop = useCallback((e) => {
+    e.preventDefault(); setDragOver(false);
+    const f = e.dataTransfer.files[0];
+    if (f) onFile(f);
+  }, [onFile]);
+
+  return (
+    <div
+      className={`upload-card ${file ? 'has-file' : ''} ${dragOver ? 'drag-over' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+      onDragLeave={() => setDragOver(false)}
+      onDrop={handleDrop}
+      onClick={() => { if (!file) inputRef.current.click(); }}
+    >
+      <input
+        ref={inputRef} type="file" accept=".xlsx,.xlsm,.csv"
+        style={{ display: 'none' }}
+        onChange={(e) => { const f = e.target.files[0]; if (f) onFile(f); e.target.value = ''; }}
+      />
+      <div className="upload-card-icon">{file ? '✅' : '📂'}</div>
+      <div className="upload-card-label">{label}</div>
+      {!file && <div className="upload-card-hint">.xlsx · .xlsm · .csv — drag & drop or click</div>}
+      {file && (
+        <div className="file-pill" onClick={(e) => e.stopPropagation()}>
+          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 200 }}>{file.name}</span>
+          <button className="file-pill-remove" onClick={(e) => { e.stopPropagation(); onClear(); }}>×</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExportBtn({ onClick }) {
+  return <button className="export-btn" onClick={onClick}>↓ Export CSV</button>;
+}
+
+function AsinTable({ title, rows, showReason, translateReason, onLoadMore, visibleCount, totalCount, onExport }) {
+  const visible = rows.slice(0, visibleCount);
+  const remaining = totalCount - visibleCount;
+  return (
+    <div className="table-card">
+      <div className="table-card-header">
+        <div className="table-card-title">{title}</div>
+        <ExportBtn onClick={onExport} />
+      </div>
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th style={{ width: 50 }}>#</th>
+              <th>ASIN</th>
+              <th>Item Name</th>
+              <th style={{ textAlign: 'right' }}>Total Qty</th>
+              {showReason && <th>Top Reason</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {visible.length === 0 ? (
+              <tr><td colSpan={showReason ? 5 : 4} style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '24px' }}>No data</td></tr>
+            ) : visible.map((row, i) => (
+              <tr key={row.asin + i}>
+                <td><RankBadge rank={i + 1} /></td>
+                <td className="mono">{row.asin}</td>
+                <td style={{ minWidth: 220, maxWidth: 420, wordBreak: 'break-word', lineHeight: 1.4 }}>
+                  {row.itemName && row.itemName !== '—' ? row.itemName : <span className="text-dim">—</span>}
+                </td>
+                <td className="mono" style={{ textAlign: 'right', fontWeight: 600 }}>{row.totalQty.toLocaleString()}</td>
+                {showReason && (
+                  <td style={{ maxWidth: 200, wordBreak: 'break-word' }}>
+                    {translateReason
+                      ? (translateReason(getTopReason(row.reasons)) || <span className="text-dim">—</span>)
+                      : getTopReason(row.reasons)}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {remaining > 0 && (
+        <div className="load-more-wrap">
+          <button className="load-more-btn" onClick={onLoadMore}>
+            Load 100 more ({remaining.toLocaleString()} remaining)
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function FcTable({ title, rows, colLabel, onExport }) {
+  return (
+    <div className="table-card">
+      <div className="table-card-header">
+        <div className="table-card-title">{title}</div>
+        <ExportBtn onClick={onExport} />
+      </div>
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>FC</th>
+              <th style={{ textAlign: 'right' }}>{colLabel}</th>
+              <th>% of Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr><td colSpan={3} style={{ textAlign: 'center', color: 'var(--text-dim)', padding: '24px' }}>No data</td></tr>
+            ) : rows.map((row, i) => (
+              <tr key={row.fc + i}>
+                <td className="mono" style={{ fontWeight: 600 }}>{row.fc}</td>
+                <td className="mono" style={{ textAlign: 'right' }}>{row.total.toLocaleString()}</td>
+                <td><PctCell pct={row.pct} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function StatCards({ cards, active, onToggle }) {
+  return (
+    <div className="stat-cards">
+      {cards.map((card, i) => (
+        <div
+          key={i}
+          className={`stat-card ${card.clickable ? 'clickable' : ''} ${active === card.key ? 'active' : ''}`}
+          onClick={() => card.clickable && onToggle(card.key)}
+        >
+          <div className="stat-card-label">{card.label}</div>
+          <div className="stat-card-value">{card.value}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Returns Tab ──────────────────────────────────────────────────────────────
+function ReturnsTab({ rows, searchQ }) {
+  const [activeReason, setActiveReason] = useState(null);
+  const [visibleCountAll, setVisibleCountAll] = useState(100);
+
+  // Reset visible count when search or filter changes
+  useEffect(() => { setVisibleCountAll(100); }, [searchQ, activeReason]);
+
+  const colMap = useMemo(() => {
+    if (!rows || rows.length === 0) return {};
+    return buildColMap(Object.keys(rows[0]), RETURNS_ALIASES);
+  }, [rows]);
+
+  // Reason summary
+  const reasonSummary = useMemo(() => {
+    if (!rows) return [];
+    const map = {};
+    for (const row of rows) {
+      const r = String(row[colMap.reason] ?? '').trim();
+      const q = parseFloat(row[colMap.quantity]) || 0;
+      if (!r) continue;
+      map[r] = (map[r] || 0) + q;
+    }
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [rows, colMap]);
+
+  const uniqueAsins = useMemo(() => {
+    if (!rows) return 0;
+    return new Set(rows.map(r => String(r[colMap.asin] ?? '').trim()).filter(Boolean)).size;
+  }, [rows, colMap]);
+
+  const statCards = useMemo(() => {
+    if (!rows) return [];
+    return [
+      { label: 'Total Listings Scanned', value: rows.length.toLocaleString(), clickable: false, key: null },
+      { label: 'Unique ASINs', value: uniqueAsins.toLocaleString(), clickable: false, key: null },
+      ...reasonSummary.map(([reason, qty]) => ({
+        label: reason, value: qty.toLocaleString(), clickable: true, key: reason,
+      })),
+    ];
+  }, [rows, uniqueAsins, reasonSummary]);
+
+  // Filter rows
+  const filteredRows = useMemo(() => {
+    if (!rows) return [];
+    return rows.filter(row => {
+      if (activeReason !== null) {
+        if (String(row[colMap.reason] ?? '').trim() !== activeReason) return false;
+      }
+      if (searchQ) {
+        const q = searchQ.toLowerCase();
+        const asin = String(row[colMap.asin] ?? '').toLowerCase();
+        const name = String(row[colMap.itemName] ?? '').toLowerCase();
+        if (!asin.includes(q) && !name.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rows, activeReason, searchQ, colMap]);
+
+  const top10 = useMemo(() => aggregateByAsin(filteredRows, colMap, null, null).slice(0, 10), [filteredRows, colMap]);
+  const allAgg = useMemo(() => aggregateByAsin(filteredRows, colMap, null, null), [filteredRows, colMap]);
+  const fcRows = useMemo(() => aggregateByFc(filteredRows, colMap, null, null), [filteredRows, colMap]);
+
+  const showReason = activeReason === null;
+
+  if (!rows) return (
+    <div className="empty-state">
+      <div className="empty-icon">📋</div>
+      <div className="empty-title">No Returns Data</div>
+      <div className="empty-desc">Upload a Returns report and click "Run Analysis" to see results.</div>
+    </div>
+  );
+
+  return (
+    <div className="tab-content">
+      <StatCards
+        cards={statCards}
+        active={activeReason}
+        onToggle={(key) => setActiveReason(prev => prev === key ? null : key)}
+      />
+
+      {activeReason !== null && (
+        <div className="filter-bar">
+          <span>Filtered by:</span>
+          <span className="filter-bar-value">{activeReason}</span>
+          <button className="filter-clear-btn" onClick={() => setActiveReason(null)}>✕ Clear Filter</button>
+        </div>
+      )}
+
+      {/* Top 10 ASINs */}
+      <AsinTable
+        title="Top 10 ASINs by Return Quantity"
+        rows={top10}
+        showReason={showReason}
+        translateReason={null}
+        visibleCount={10}
+        totalCount={top10.length}
+        onLoadMore={() => {}}
+        onExport={() => exportCSV(top10.map(r => ({
+          '#': top10.indexOf(r) + 1, ASIN: r.asin, 'Item Name': r.itemName, 'Total Qty': r.totalQty,
+          ...(showReason ? { 'Top Reason': getTopReason(r.reasons) } : {})
+        })), 'top10_returns_by_asin.csv')}
+      />
+
+      {/* All ASINs */}
+      <AsinTable
+        title={`All ASINs — ${allAgg.length.toLocaleString()} shown`}
+        rows={allAgg}
+        showReason={showReason}
+        translateReason={null}
+        visibleCount={visibleCountAll}
+        totalCount={allAgg.length}
+        onLoadMore={() => setVisibleCountAll(v => v + 100)}
+        onExport={() => exportCSV(allAgg.map((r, i) => ({
+          '#': i + 1, ASIN: r.asin, 'Item Name': r.itemName, 'Total Qty': r.totalQty,
+          ...(showReason ? { 'Top Reason': getTopReason(r.reasons) } : {})
+        })), 'all_returns_asin_detail.csv')}
+      />
+
+      {/* FC Table */}
+      <FcTable
+        title="Top 10 FCs by Return Volume"
+        rows={fcRows}
+        colLabel="Total Returns"
+        onExport={() => exportCSV(fcRows.map(r => ({ FC: r.fc, 'Total Returns': r.total, '% of Total': r.pct + '%' })), 'top10_returns_by_fc.csv')}
+      />
+    </div>
+  );
+}
+
+// ── Replacements Tab ─────────────────────────────────────────────────────────
+function ReplacementsTab({ rows, searchQ }) {
+  const [activeCode, setActiveCode] = useState(null);
+  const [visibleCountAll, setVisibleCountAll] = useState(100);
+
+  useEffect(() => { setVisibleCountAll(100); }, [searchQ, activeCode]);
+
+  const colMap = useMemo(() => {
+    if (!rows || rows.length === 0) return {};
+    return buildColMap(Object.keys(rows[0]), REPLACEMENTS_ALIASES);
+  }, [rows]);
+
+  const translateCode = (code) => REASON_CODE_MAP[String(code).trim()] || String(code);
+
+  const codeSummary = useMemo(() => {
+    if (!rows) return [];
+    const map = {};
+    for (const row of rows) {
+      const c = String(row[colMap.reasonCode] ?? '').trim();
+      const q = parseFloat(row[colMap.quantity]) || 0;
+      if (c === '') continue;
+      map[c] = (map[c] || 0) + q;
+    }
+    return Object.entries(map).sort((a, b) => b[1] - a[1]);
+  }, [rows, colMap]);
+
+  const uniqueAsins = useMemo(() => {
+    if (!rows) return 0;
+    return new Set(rows.map(r => String(r[colMap.asin] ?? '').trim()).filter(Boolean)).size;
+  }, [rows, colMap]);
+
+  const statCards = useMemo(() => {
+    if (!rows) return [];
+    return [
+      { label: 'Total Listings Scanned', value: rows.length.toLocaleString(), clickable: false, key: null },
+      { label: 'Unique ASINs', value: uniqueAsins.toLocaleString(), clickable: false, key: null },
+      ...codeSummary.map(([code, qty]) => ({
+        label: translateCode(code), value: qty.toLocaleString(), clickable: true, key: code,
+      })),
+    ];
+  }, [rows, uniqueAsins, codeSummary]);
+
+  const filteredRows = useMemo(() => {
+    if (!rows) return [];
+    return rows.filter(row => {
+      if (activeCode !== null) {
+        if (String(row[colMap.reasonCode] ?? '').trim() !== activeCode) return false;
+      }
+      if (searchQ) {
+        const q = searchQ.toLowerCase();
+        const asin = String(row[colMap.asin] ?? '').toLowerCase();
+        const name = String(row[colMap.itemName] ?? '').toLowerCase();
+        if (!asin.includes(q) && !name.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [rows, activeCode, searchQ, colMap]);
+
+  const top10 = useMemo(() => aggregateByAsin(filteredRows, colMap, null, null).slice(0, 10), [filteredRows, colMap]);
+  const allAgg = useMemo(() => aggregateByAsin(filteredRows, colMap, null, null), [filteredRows, colMap]);
+  const fcRows = useMemo(() => aggregateByFc(filteredRows, colMap, null, null), [filteredRows, colMap]);
+
+  const showReason = activeCode === null;
+
+  if (!rows) return (
+    <div className="empty-state">
+      <div className="empty-icon">🔄</div>
+      <div className="empty-title">No Replacements Data</div>
+      <div className="empty-desc">Upload a Replacements report and click "Run Analysis" to see results.</div>
+    </div>
+  );
+
+  return (
+    <div className="tab-content">
+      <StatCards
+        cards={statCards}
+        active={activeCode}
+        onToggle={(key) => setActiveCode(prev => prev === key ? null : key)}
+      />
+
+      {activeCode !== null && (
+        <div className="filter-bar">
+          <span>Filtered by:</span>
+          <span className="filter-bar-value">{translateCode(activeCode)}</span>
+          <button className="filter-clear-btn" onClick={() => setActiveCode(null)}>✕ Clear Filter</button>
+        </div>
+      )}
+
+      {/* Top 10 ASINs */}
+      <AsinTable
+        title="Top 10 ASINs by Replacement Quantity"
+        rows={top10}
+        showReason={showReason}
+        translateReason={translateCode}
+        visibleCount={10}
+        totalCount={top10.length}
+        onLoadMore={() => {}}
+        onExport={() => exportCSV(top10.map((r, i) => ({
+          '#': i + 1, ASIN: r.asin, 'Item Name': r.itemName, 'Total Qty': r.totalQty,
+          ...(showReason ? { 'Top Reason': getTopReason(r.reasons, translateCode) } : {})
+        })), 'top10_replacements_by_asin.csv')}
+      />
+
+      {/* All ASINs */}
+      <AsinTable
+        title={`All ASINs — ${allAgg.length.toLocaleString()} shown`}
+        rows={allAgg}
+        showReason={showReason}
+        translateReason={translateCode}
+        visibleCount={visibleCountAll}
+        totalCount={allAgg.length}
+        onLoadMore={() => setVisibleCountAll(v => v + 100)}
+        onExport={() => exportCSV(allAgg.map((r, i) => ({
+          '#': i + 1, ASIN: r.asin, 'Item Name': r.itemName, 'Total Qty': r.totalQty,
+          ...(showReason ? { 'Top Reason': getTopReason(r.reasons, translateCode) } : {})
+        })), 'all_replacements_asin_detail.csv')}
+      />
+
+      {/* FC Table */}
+      <FcTable
+        title="Top 10 FCs by Replacement Volume"
+        rows={fcRows}
+        colLabel="Total Replacements"
+        onExport={() => exportCSV(fcRows.map(r => ({ FC: r.fc, 'Total Replacements': r.total, '% of Total': r.pct + '%' })), 'top10_replacements_by_fc.csv')}
+      />
+    </div>
+  );
+}
+
+// ── Main App ─────────────────────────────────────────────────────────────────
+function App() {
+  const [rFile, setRFile] = useState(null);
+  const [repFile, setRepFile] = useState(null);
+  const [rRows, setRRows] = useState(null);
+  const [repRows, setRepRows] = useState(null);
+  const [running, setRunning] = useState(false);
+  const [runMsg, setRunMsg] = useState('');
+  const [hasRun, setHasRun] = useState(false);
+  const [activeTab, setActiveTab] = useState('returns');
+  const [searchRaw, setSearchRaw] = useState('');
+  const [searchQ, setSearchQ] = useState('');
+  const debounceRef = useRef(null);
+  const prevRFile = useRef(null);
+  const prevRepFile = useRef(null);
+
+  const canRun = rFile || repFile;
+
+  // Debounce search
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => setSearchQ(searchRaw.trim()), 200);
+    return () => clearTimeout(debounceRef.current);
+  }, [searchRaw]);
+
+  // Clear rows if file is cleared
+  useEffect(() => {
+    if (!rFile && prevRFile.current) setRRows(null);
+    prevRFile.current = rFile;
+  }, [rFile]);
+  useEffect(() => {
+    if (!repFile && prevRepFile.current) setRepRows(null);
+    prevRepFile.current = repFile;
+  }, [repFile]);
+
+  const handleRun = useCallback(async () => {
+    setRunning(true);
+    try {
+      if (rFile) {
+        setRunMsg('Parsing Returns report…');
+        const rows = await parseFile(rFile);
+        setRRows(rows);
+      }
+      if (repFile) {
+        setRunMsg('Parsing Replacements report…');
+        const rows = await parseFile(repFile);
+        setRepRows(rows);
+      }
+      setHasRun(true);
+    } catch (err) {
+      alert('Error parsing file: ' + err.message);
+    } finally {
+      setRunning(false);
+      setRunMsg('');
+    }
+  }, [rFile, repFile]);
+
+  const rCount = useMemo(() => {
+    if (!rRows) return 0;
+    const colMap = rRows.length > 0 ? buildColMap(Object.keys(rRows[0]), RETURNS_ALIASES) : {};
+    return new Set(rRows.map(r => String(r[colMap.asin] ?? '').trim()).filter(Boolean)).size;
+  }, [rRows]);
+
+  const repCount = useMemo(() => {
+    if (!repRows) return 0;
+    const colMap = repRows.length > 0 ? buildColMap(Object.keys(repRows[0]), REPLACEMENTS_ALIASES) : {};
+    return new Set(repRows.map(r => String(r[colMap.asin] ?? '').trim()).filter(Boolean)).size;
+  }, [repRows]);
+
+  return (
+    <>
+      {/* Topbar */}
+      <div className="topbar">
+        <span className="topbar-wordmark">Acadia</span>
+        <div className="topbar-divider" />
+        <span className="topbar-section">Operations</span>
+      </div>
+
+      {/* Page header */}
+      <div className="page-header">
+        <div className="main-content" style={{ padding: '0' }}>
+          <h1 className="page-title">Returns &amp; Replacements Report</h1>
+          <p className="page-subtitle">
+            Upload your Returns and Replacements reports. The tool reads them client-side — no data leaves your browser — and surfaces the ASINs with the most returns and replacements, top reasons, quantities, and FCs with recurring issues.
+          </p>
+        </div>
+      </div>
+
+      <div className="main-content">
+        {/* Upload cards */}
+        <div className="upload-grid">
+          <UploadCard
+            label="Returns Report"
+            file={rFile}
+            onFile={setRFile}
+            onClear={() => setRFile(null)}
+          />
+          <UploadCard
+            label="Replacements Report"
+            file={repFile}
+            onFile={setRepFile}
+            onClear={() => setRepFile(null)}
+          />
+        </div>
+
+        {/* Run button */}
+        {canRun && (
+          <button className="run-btn" onClick={handleRun} disabled={running}>
+            {running ? (
+              <><div className="spinner" style={{ width: 18, height: 18, borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} /><span>{runMsg || 'Running…'}</span></>
+            ) : (
+              <><span style={{ fontSize: 16 }}>▶</span><span>Run Analysis</span></>
+            )}
+          </button>
+        )}
+
+        {running && runMsg && (
+          <div className="loading-bar">
+            <div className="spinner" />
+            <span>{runMsg}</span>
+          </div>
+        )}
+
+        {/* Results */}
+        {hasRun && (
+          <div style={{ marginTop: 28 }}>
+            {/* Search */}
+            <div className="search-wrap">
+              <span className="search-icon">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+                  <circle cx="6.5" cy="6.5" r="4.5" stroke="var(--text-dim)" strokeWidth="1.5"/>
+                  <path d="M10.5 10.5L14 14" stroke="var(--text-dim)" strokeWidth="1.5" strokeLinecap="round"/>
+                </svg>
+              </span>
+              <input
+                className="search-input"
+                placeholder="Search by ASIN or Item Name…"
+                value={searchRaw}
+                onChange={e => setSearchRaw(e.target.value)}
+              />
+              {searchRaw && (
+                <button className="search-clear" onClick={() => setSearchRaw('')}>×</button>
+              )}
+            </div>
+
+            {/* Tabs */}
+            <div className="tab-bar">
+              <button
+                className={`tab-btn ${activeTab === 'returns' ? 'active' : ''}`}
+                onClick={() => setActiveTab('returns')}
+              >
+                Returns
+                <span className="tab-badge">{rRows ? rCount.toLocaleString() : '—'}</span>
+              </button>
+              <button
+                className={`tab-btn ${activeTab === 'replacements' ? 'active' : ''}`}
+                onClick={() => setActiveTab('replacements')}
+              >
+                Replacements
+                <span className="tab-badge">{repRows ? repCount.toLocaleString() : '—'}</span>
+              </button>
+            </div>
+
+            {activeTab === 'returns' && (
+              <ReturnsTab rows={rRows} searchQ={searchQ} />
+            )}
+            {activeTab === 'replacements' && (
+              <ReplacementsTab rows={repRows} searchQ={searchQ} />
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
